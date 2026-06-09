@@ -105,13 +105,61 @@ var GameLogic = (function () {
 
   function passSentence(state) { return resolveAuction(state, false); }
 
-  function finalize(st) { return st; }   // TEMP — Task 6에서 승리 판정 포함 구현
+  function checkWinner(st) {
+    var reached = st.teams.filter(function (t) { return t.ownedCount >= st.settings.winTarget; });
+    if (reached.length) {
+      reached.sort(function (x, y) { return y.ownedCount - x.ownedCount; });
+      return { winnerTeamId: reached[0].teamId, reason: 'target' };
+    }
+    if (poolRemaining(st) === 0) {
+      var ranked = st.teams.slice().sort(function (x, y) {
+        if (y.money !== x.money) return y.money - x.money;
+        if (y.ownedCount !== x.ownedCount) return y.ownedCount - x.ownedCount;
+        return String(x.teamId).localeCompare(String(y.teamId));
+      });
+      return { winnerTeamId: ranked[0].teamId, reason: 'exhausted' };
+    }
+    return { winnerTeamId: null, reason: null };
+  }
+
+  function finalize(st) {
+    var w = checkWinner(st);
+    if (w.winnerTeamId !== null) {
+      st.winnerTeamId = w.winnerTeamId; st.winReason = w.reason; st.status = 'finished';
+    }
+    return st;
+  }
+
+  // 저장된 게임(money/ownedCount/status 포함)으로 라이브 상태 복구. 남은 pool 문장만 셔플해 경매.
+  function resumeGame(loaded, opts) {
+    opts = opts || {};
+    var s = Object.assign({}, DEFAULTS, loaded.settings || {});
+    var st = {
+      settings: s,
+      teams: loaded.teams.map(function (t) {
+        return { teamId: t.teamId, name: t.name, color: t.color, emoji: t.emoji || '',
+                 money: t.money, ownedCount: t.ownedCount };
+      }),
+      sentences: loaded.sentences.map(function (x) {
+        return { sentenceId: x.sentenceId, text: x.text, providerTeamId: x.providerTeamId,
+                 status: x.status || 'pool', ownerTeamId: x.ownerTeamId || null,
+                 soldPrice: x.soldPrice != null ? x.soldPrice : null };
+      }),
+      order: [], cursor: 0, auction: null,
+      winnerTeamId: null, winReason: null, status: 'playing'
+    };
+    var pool = st.sentences.filter(function (x) { return x.status === 'pool'; })
+                           .map(function (x) { return x.sentenceId; });
+    st.order = shuffle(pool, opts.rng);
+    return finalize(st);   // 이미 목표 달성/소진 상태면 finished로 마감
+  }
 
   return {
     DEFAULTS: DEFAULTS,
-    createGame: createGame,
+    createGame: createGame, resumeGame: resumeGame,
     startAuction: startAuction, placeBid: placeBid,
     stopAuction: stopAuction, resolveAuction: resolveAuction, passSentence: passSentence,
+    checkWinner: checkWinner,
     teamById: teamById, sentenceById: sentenceById,
     poolRemaining: poolRemaining, nextSentenceId: nextSentenceId,
     _shuffle: shuffle, _clone: clone

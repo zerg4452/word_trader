@@ -136,3 +136,61 @@ test('passSentence: 입찰 없으면 돈 변동 없이 문장 removed', () => {
   g.teams.forEach(t => assert.strictEqual(t.money, 1800));
   assert.strictEqual(g.auction, null);
 });
+
+test('checkWinner: winTarget 도달 팀 즉시 우승(target)', () => {
+  let g = newGame({ winTarget: 2 });
+  GL.teamById(g, 'C').ownedCount = 2;
+  const w = GL.checkWinner(g);
+  assert.strictEqual(w.winnerTeamId, 'C');
+  assert.strictEqual(w.reason, 'target');
+});
+
+test('checkWinner: 문장 소진 시 최고 자금 우승(exhausted)', () => {
+  let g = newGame({ winTarget: 8 });
+  g.sentences.forEach(s => s.status = 'removed');   // pool 0
+  GL.teamById(g, 'A').money = 1500;
+  GL.teamById(g, 'B').money = 2000;                 // 최고
+  GL.teamById(g, 'C').money = 1000;
+  const w = GL.checkWinner(g);
+  assert.strictEqual(w.winnerTeamId, 'B');
+  assert.strictEqual(w.reason, 'exhausted');
+});
+
+test('finalize: resolve가 winTarget 채우면 status finished + winnerTeamId', () => {
+  let g = newGame({ winTarget: 1 });
+  let { state } = auctionWith(g);
+  state = GL.resolveAuction(state, true);            // 낙찰팀 ownedCount 1 == target
+  assert.strictEqual(state.status, 'finished');
+  assert.ok(state.winnerTeamId);
+  assert.strictEqual(state.winReason, 'target');
+});
+
+test('finalize: 마지막 문장 소진되면 exhausted 우승 확정', () => {
+  let g = newGame({ winTarget: 8 });   // 문장 2개, 아무도 8 못 채움
+  let a1 = auctionWith(g); let s = GL.resolveAuction(a1.state, true);
+  assert.strictEqual(s.status, 'playing');           // 아직 pool 1개
+  let a2 = auctionWith(s); s = GL.resolveAuction(a2.state, true);
+  assert.strictEqual(GL.poolRemaining(s), 0);
+  assert.strictEqual(s.status, 'finished');
+  assert.strictEqual(s.winReason, 'exhausted');
+});
+
+test('resumeGame: 저장 데이터로 라이브 복구(돈/소유 보존, 남은 pool만 경매)', () => {
+  const loaded = {
+    settings: { startMoney: 1800, winTarget: 8 },
+    teams: [
+      { teamId: 'A', name: 'Ruby',  color: '#f87171', emoji: '🍎', money: 1500, ownedCount: 2 },
+      { teamId: 'B', name: 'Azure', color: '#3b82f6', emoji: '💧', money: 2100, ownedCount: 1 }
+    ],
+    sentences: [
+      { sentenceId: 's1', text: 'a', providerTeamId: 'A', status: 'owned', ownerTeamId: 'B', soldPrice: 300 },
+      { sentenceId: 's2', text: 'b', providerTeamId: 'B', status: 'pool',  ownerTeamId: null, soldPrice: null }
+    ]
+  };
+  const st = GL.resumeGame(loaded, { rng: () => 0 });
+  assert.strictEqual(GL.teamById(st, 'A').money, 1500);
+  assert.strictEqual(GL.teamById(st, 'A').ownedCount, 2);
+  assert.strictEqual(GL.poolRemaining(st), 1);
+  assert.deepStrictEqual(st.order, ['s2']);   // 남은 pool만 경매
+  assert.strictEqual(st.status, 'playing');
+});
