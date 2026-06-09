@@ -1,0 +1,12 @@
+# Brainstorming companion artifacts
+.superpowers/
+
+# OS
+.DS_Store
+
+# Node (local gameLogic tests)
+node_modules/
+npm-debug.log*
+
+# clasp (GAS) auth — never commit
+.clasprc.json
