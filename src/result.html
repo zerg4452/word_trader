@@ -1,0 +1,47 @@
+<script>
+function renderResult(el) {
+  var st = App.state;
+  var winner = GameLogic.teamById(st, st.winnerTeamId);
+  var reasonText = st.winReason === 'target'
+    ? ('🎯 ' + st.settings.winTarget + '문장 먼저 달성!')
+    : '💰 문장 소진 — 최고 자금 보유!';
+
+  var ranked = st.teams.slice().sort(function (x, y) {
+    if (y.ownedCount !== x.ownedCount) return y.ownedCount - x.ownedCount;
+    return y.money - x.money;
+  });
+  var rows = ranked.map(function (t, i) {
+    var medal = ['🥇', '🥈', '🥉'][i] || '';
+    return '<div class="card row" style="justify-content:space-between">' +
+      '<div class="row">' + medal + ' <span style="font-size:20px">' + (t.emoji || '') + '</span> <b>' + escapeHtml(t.name) + '</b></div>' +
+      '<div class="row"><span class="spill">📦 ' + t.ownedCount + '문장</span>' +
+        '<span class="spill">💵 $' + t.money + '</span></div></div>';
+  }).join('');
+
+  el.innerHTML =
+    '<div class="center" style="margin-top:10px">' +
+      '<div class="disp" style="font-size:18px;color:#64748b">' + reasonText + '</div>' +
+      '<div style="font-size:64px">🏆</div>' +
+      '<h1 style="font-size:34px;margin:4px 0">' + (winner ? escapeHtml(winner.name) : '?') + ' 우승!</h1>' +
+    '</div>' +
+    '<h3 class="center">최종 결과 (잔액 공개)</h3>' + rows +
+    '<div class="center" style="margin:18px 0">' +
+      '<button class="btn ghost" onclick="bootstrap()">홈으로</button></div>';
+
+  confetti();
+}
+
+function confetti() {
+  var colors = ['#f87171', '#3b82f6', '#34d399', '#fbbf24', '#a78bfa'];
+  for (var i = 0; i < 80; i++) {
+    var c = document.createElement('div');
+    c.className = 'confetti';
+    c.style.left = Math.random() * 100 + 'vw';
+    c.style.background = colors[i % colors.length];
+    c.style.animationDuration = (2 + Math.random() * 2) + 's';
+    c.style.animationDelay = (Math.random() * 0.6) + 's';
+    document.body.appendChild(c);
+    (function (node) { setTimeout(function () { node.remove(); }, 4200); })(c);
+  }
+}
+</script>
