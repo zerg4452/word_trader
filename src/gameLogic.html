@@ -49,9 +49,35 @@ var GameLogic = (function () {
     return st.cursor < st.order.length ? st.order[st.cursor] : null;
   }
 
+  function startAuction(state) {
+    var st = clone(state);
+    var id = nextSentenceId(st);
+    if (id === null) { return finalize(st); }
+    st.cursor += 1;
+    st.auction = { sentenceId: id, highBid: 0, leaderTeamId: null, active: true };
+    return st;
+  }
+
+  function placeBid(state, teamId) {
+    var st = clone(state);
+    var a = st.auction;
+    if (!a || !a.active) return { state: st, accepted: false, bid: null, reason: 'no-auction' };
+    var sent = sentenceById(st, a.sentenceId);
+    if (teamId === sent.providerTeamId) return { state: st, accepted: false, bid: null, reason: 'provider' };
+    if (teamId === a.leaderTeamId)      return { state: st, accepted: false, bid: null, reason: 'already-leading' };
+    if (!teamById(st, teamId))          return { state: st, accepted: false, bid: null, reason: 'no-team' };
+    var newBid = a.leaderTeamId === null ? st.settings.openingBid : a.highBid + st.settings.bidStep;
+    if (newBid > st.settings.maxBid)    return { state: st, accepted: false, bid: null, reason: 'max' };
+    a.highBid = newBid; a.leaderTeamId = teamId;
+    return { state: st, accepted: true, bid: newBid, reason: null };
+  }
+
+  function finalize(st) { return st; }   // TEMP — Task 6에서 승리 판정 포함 구현
+
   return {
     DEFAULTS: DEFAULTS,
     createGame: createGame,
+    startAuction: startAuction, placeBid: placeBid,
     teamById: teamById, sentenceById: sentenceById,
     poolRemaining: poolRemaining, nextSentenceId: nextSentenceId,
     _shuffle: shuffle, _clone: clone
