@@ -14,4 +14,17 @@
 - [설계 문서](docs/superpowers/specs/2026-06-09-word-trader-design.md)
 
 ## 상태
-설계 완료, 구현 예정.
+구현 완료 · Google Apps Script 웹앱으로 배포·동작 확인.
+
+## 구조
+- `src/Code.js` — 서버(웹앱 진입 + Google Sheets CRUD)
+- `src/gameLogic.html` — 순수 게임 로직(브라우저 + `node:test` 공유)
+- `src/index.html` `styles.html` `app.html` `home.html` `setup.html` `play.html` `result.html` — UI
+- `test/` — `node --test`로 로직 단위 테스트(15케이스)
+- `docs/superpowers/` — 설계 스펙 + 구현 계획
+
+## 개발
+```bash
+node --test          # 게임 로직 테스트
+```
+GAS 배포: `src/` 파일을 Apps Script 에디터에 붙여넣거나 `clasp push` (HTML 파일명은 대소문자 정확히 — 특히 `gameLogic`).
