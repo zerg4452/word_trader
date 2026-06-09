@@ -91,3 +91,48 @@ test('placeBid: 상한 도달 시 거부(max)', () => {
   assert.strictEqual(r.accepted, false);
   assert.strictEqual(r.reason, 'max');
 });
+
+// 헬퍼: 경매 시작 후 bidder가 100까지 끌어올린 상태 반환
+function auctionWith(g) {
+  g = GL.startAuction(g);
+  const sid = g.auction.sentenceId;
+  const provider = GL.sentenceById(g, sid).providerTeamId;
+  const bidder = ['A', 'B', 'C'].find(t => t !== provider);
+  let r = GL.placeBid(g, bidder);            // 100
+  return { state: r.state, bidder, provider, sid, price: r.bid };
+}
+
+test('resolveAuction 정답: 입찰팀 돈-, 제공팀 돈+, ownedCount+1, 문장 owned', () => {
+  let { state, bidder, provider, sid, price } = auctionWith(newGame());
+  state = GL.stopAuction(state);
+  assert.strictEqual(state.auction.active, false);
+  state = GL.resolveAuction(state, true);
+  assert.strictEqual(GL.teamById(state, bidder).money, 1800 - price);
+  assert.strictEqual(GL.teamById(state, provider).money, 1800 + price);
+  assert.strictEqual(GL.teamById(state, bidder).ownedCount, 1);
+  const s = GL.sentenceById(state, sid);
+  assert.strictEqual(s.status, 'owned');
+  assert.strictEqual(s.ownerTeamId, bidder);
+  assert.strictEqual(s.soldPrice, price);
+  assert.strictEqual(state.auction, null);
+});
+
+test('resolveAuction 오답: 돈은 이동(입찰팀-, 제공팀+) 소유권 없음, 문장 removed', () => {
+  let { state, bidder, provider, sid, price } = auctionWith(newGame());
+  state = GL.resolveAuction(state, false);
+  assert.strictEqual(GL.teamById(state, bidder).money, 1800 - price);
+  assert.strictEqual(GL.teamById(state, provider).money, 1800 + price);
+  assert.strictEqual(GL.teamById(state, bidder).ownedCount, 0);
+  const s = GL.sentenceById(state, sid);
+  assert.strictEqual(s.status, 'removed');
+  assert.strictEqual(s.ownerTeamId, null);
+});
+
+test('passSentence: 입찰 없으면 돈 변동 없이 문장 removed', () => {
+  let g = GL.startAuction(newGame());
+  const sid = g.auction.sentenceId;
+  g = GL.passSentence(g);
+  assert.strictEqual(GL.sentenceById(g, sid).status, 'removed');
+  g.teams.forEach(t => assert.strictEqual(t.money, 1800));
+  assert.strictEqual(g.auction, null);
+});

@@ -72,12 +72,46 @@ var GameLogic = (function () {
     return { state: st, accepted: true, bid: newBid, reason: null };
   }
 
+  function stopAuction(state) {
+    var st = clone(state);
+    if (st.auction) st.auction.active = false;
+    return st;
+  }
+
+  function resolveAuction(state, isCorrect) {
+    var st = clone(state);
+    var a = st.auction;
+    if (!a) return st;
+    var sent = sentenceById(st, a.sentenceId);
+    if (a.leaderTeamId === null) {        // 입찰 없음 → 유찰
+      sent.status = 'removed';
+      st.auction = null;
+      return finalize(st);
+    }
+    var winner = teamById(st, a.leaderTeamId);
+    var provider = teamById(st, sent.providerTeamId);
+    var price = a.highBid;
+    winner.money -= price;                 // 돈은 정/오 무관 항상 이동
+    if (provider) provider.money += price;
+    sent.soldPrice = price;
+    if (isCorrect) {
+      sent.status = 'owned'; sent.ownerTeamId = winner.teamId; winner.ownedCount += 1;
+    } else {
+      sent.status = 'removed'; sent.ownerTeamId = null;
+    }
+    st.auction = null;
+    return finalize(st);
+  }
+
+  function passSentence(state) { return resolveAuction(state, false); }
+
   function finalize(st) { return st; }   // TEMP — Task 6에서 승리 판정 포함 구현
 
   return {
     DEFAULTS: DEFAULTS,
     createGame: createGame,
     startAuction: startAuction, placeBid: placeBid,
+    stopAuction: stopAuction, resolveAuction: resolveAuction, passSentence: passSentence,
     teamById: teamById, sentenceById: sentenceById,
     poolRemaining: poolRemaining, nextSentenceId: nextSentenceId,
     _shuffle: shuffle, _clone: clone
