@@ -1,0 +1,61 @@
+<script>
+// Word Trader — pure game logic. No DOM/server deps. Shared by browser + node tests.
+var GameLogic = (function () {
+  var DEFAULTS = { startMoney: 1800, winTarget: 8, openingBid: 100, bidStep: 10, maxBid: 1500 };
+
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+  function shuffle(arr, rng) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor((rng ? rng() : Math.random()) * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  function createGame(teams, sentences, settings, opts) {
+    opts = opts || {};
+    var s = Object.assign({}, DEFAULTS, settings || {});
+    var st = {
+      settings: s,
+      teams: teams.map(function (t) {
+        return { teamId: t.teamId, name: t.name, color: t.color, emoji: t.emoji || '',
+                 money: s.startMoney, ownedCount: 0 };
+      }),
+      sentences: sentences.map(function (x) {
+        return { sentenceId: x.sentenceId, text: x.text, providerTeamId: x.providerTeamId,
+                 status: 'pool', ownerTeamId: null, soldPrice: null };
+      }),
+      order: [], cursor: 0, auction: null,
+      winnerTeamId: null, winReason: null, status: 'playing'
+    };
+    st.order = shuffle(st.sentences.map(function (x) { return x.sentenceId; }), opts.rng);
+    return st;
+  }
+
+  function teamById(st, id) {
+    for (var i = 0; i < st.teams.length; i++) if (st.teams[i].teamId === id) return st.teams[i];
+    return null;
+  }
+  function sentenceById(st, id) {
+    for (var i = 0; i < st.sentences.length; i++) if (st.sentences[i].sentenceId === id) return st.sentences[i];
+    return null;
+  }
+  function poolRemaining(st) {
+    return st.sentences.filter(function (x) { return x.status === 'pool'; }).length;
+  }
+  function nextSentenceId(st) {
+    return st.cursor < st.order.length ? st.order[st.cursor] : null;
+  }
+
+  return {
+    DEFAULTS: DEFAULTS,
+    createGame: createGame,
+    teamById: teamById, sentenceById: sentenceById,
+    poolRemaining: poolRemaining, nextSentenceId: nextSentenceId,
+    _shuffle: shuffle, _clone: clone
+  };
+})();
+if (typeof module !== 'undefined' && module.exports) { module.exports = GameLogic; }
+</script>
