@@ -1,0 +1,54 @@
+<script>
+function renderHome(el) {
+  var rows = App.games.map(function (g) {
+    return '<div class="card row" style="justify-content:space-between">' +
+        '<div><div class="disp" style="font-size:18px">' + escapeHtml(g.name) + '</div>' +
+        '<div class="label">상태 ' + g.status + '</div></div>' +
+        '<div class="row">' +
+          '<button class="btn sm" onclick="openGame(\'' + g.id + '\')">열기</button>' +
+          '<button class="btn sm danger" onclick="removeGame(\'' + g.id + '\')">삭제</button>' +
+        '</div></div>';
+  }).join('');
+
+  el.innerHTML =
+    '<h1 class="center" style="font-size:34px">🪙 Word Trader</h1>' +
+    '<p class="center muted">영어 문장 경매 게임</p>' +
+    '<div class="center" style="margin:18px 0">' +
+      '<button class="btn" onclick="newGame()">+ 새 게임 만들기</button>' +
+    '</div>' +
+    (rows || '<p class="center muted">저장된 게임이 없어요. 새 게임을 만들어보세요!</p>');
+}
+
+function newGame() {
+  App.gameId = null;
+  App.draft = {
+    name: '', settings: { startMoney: 1800, winTarget: 8 },
+    teams: [], sentences: []
+  };
+  go('setup');
+}
+
+function openGame(id) {
+  run('loadGame', id).then(function (g) {
+    App.gameId = g.id;
+    App.meta = { name: g.name, settings: g.settings };
+    if (g.status === 'setup') {   // 아직 시작 안 한 게임 → 편집
+      App.draft = { name: g.name, settings: g.settings, teams: g.teams, sentences: g.sentences };
+      return go('setup');
+    }
+    App.state = GameLogic.resumeGame(g);   // 진행/종료 게임 → 라이브 복구
+    if (App.state.status === 'finished') return go('result');
+    App.state = GameLogic.startAuction(App.state);
+    if (App.state.status === 'finished') return go('result');
+    go('play');
+  }).catch(function (e) { toast('로드 실패: ' + e.message); });
+}
+
+function removeGame(id) {
+  if (!confirm('이 게임을 삭제할까요?')) return;
+  run('deleteGame', id).then(function () {
+    App.games = App.games.filter(function (x) { return x.id !== id; });
+    render();
+  }).catch(function (e) { toast('삭제 실패: ' + e.message); });
+}
+</script>

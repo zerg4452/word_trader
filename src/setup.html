@@ -1,0 +1,98 @@
+<script>
+var TEAM_COLORS = ['#f87171', '#3b82f6', '#34d399', '#fbbf24', '#a78bfa'];
+var TEAM_EMOJIS = ['🍎', '💧', '🌿', '☀️', '🍇'];
+
+function renderSetup(el) {
+  var d = App.draft;
+  var teamRows = d.teams.map(function (t, i) {
+    return '<div class="card row" style="justify-content:space-between">' +
+      '<div class="row">' +
+        '<span style="font-size:22px">' + (t.emoji || '🎓') + '</span>' +
+        '<span style="width:16px;height:16px;border-radius:50%;background:' + t.color + ';display:inline-block"></span>' +
+        '<b>' + escapeHtml(t.name) + '</b>' +
+      '</div>' +
+      '<button class="btn sm danger" onclick="delTeam(' + i + ')">×</button></div>';
+  }).join('');
+
+  var opts = d.teams.map(function (t) {
+    return '<option value="' + t.teamId + '">' + escapeHtml(t.name) + '</option>';
+  }).join('');
+
+  var sentRows = d.sentences.map(function (s, i) {
+    var owner = d.teams.filter(function (t) { return t.teamId === s.providerTeamId; })[0];
+    var tag = owner ? (owner.emoji + ' ' + escapeHtml(owner.name)) : '⚠️ 제공팀 없음';
+    return '<div class="card row" style="justify-content:space-between">' +
+      '<div><div>' + escapeHtml(s.text) + '</div><div class="label">' + tag + '</div></div>' +
+      '<button class="btn sm danger" onclick="delSent(' + i + ')">×</button></div>';
+  }).join('');
+
+  var canStart = d.teams.length >= 2 && d.sentences.length >= 1 &&
+                 d.sentences.every(function (s) { return !!s.providerTeamId; });
+
+  el.innerHTML =
+    '<div class="row" style="justify-content:space-between"><h2>게임 설정</h2>' +
+      '<button class="btn sm ghost" onclick="go(\'home\')">← 홈</button></div>' +
+
+    '<div class="card"><div class="label">게임 이름</div>' +
+      '<input class="input" id="gname" value="' + escapeHtml(d.name) + '" placeholder="예: 3반 수요일 경매" oninput="App.draft.name=this.value">' +
+      '<div class="row" style="margin-top:10px">' +
+        '<div style="flex:1"><div class="label">시작 자금($)</div><input class="input" type="number" id="smoney" value="' + d.settings.startMoney + '" oninput="App.draft.settings.startMoney=Number(this.value)"></div>' +
+        '<div style="flex:1"><div class="label">승리 목표(문장)</div><input class="input" type="number" id="wtarget" value="' + d.settings.winTarget + '" oninput="App.draft.settings.winTarget=Number(this.value)"></div>' +
+      '</div></div>' +
+
+    '<h3>팀 (최대 5)</h3>' + (teamRows || '<p class="muted">팀을 추가하세요.</p>') +
+    (d.teams.length < 5 ?
+      '<div class="card row"><input class="input" id="tname" placeholder="팀 이름" style="flex:1">' +
+      '<button class="btn sm" onclick="addTeam()">+ 팀</button></div>' : '') +
+
+    '<h3>문장 (무제한)</h3>' + (sentRows || '<p class="muted">문장을 추가하세요.</p>') +
+    (d.teams.length ?
+      '<div class="card"><input class="input" id="stext" placeholder="영어 문장 (맞거나 틀린)" >' +
+      '<div class="row" style="margin-top:10px"><select id="sprov" style="flex:1">' + opts + '</select>' +
+      '<button class="btn sm" onclick="addSent()">+ 문장</button></div></div>'
+      : '<p class="muted">먼저 팀을 추가해야 문장의 제공팀을 정할 수 있어요.</p>') +
+
+    '<div class="center" style="margin:18px 0">' +
+      '<button class="btn ok" ' + (canStart ? '' : 'disabled') + ' onclick="startGame()">▶ 게임 시작</button>' +
+      (canStart ? '' : '<div class="label" style="margin-top:8px">팀 2개 이상 + 문장 1개 이상(제공팀 지정) 필요</div>') +
+    '</div>';
+}
+
+function addTeam() {
+  var name = (document.getElementById('tname').value || '').trim();
+  if (!name) return toast('팀 이름을 입력하세요');
+  var i = App.draft.teams.length;
+  App.draft.teams.push({ teamId: uid('t'), name: name, color: TEAM_COLORS[i], emoji: TEAM_EMOJIS[i] });
+  render();
+}
+function delTeam(i) {
+  var removed = App.draft.teams[i];
+  App.draft.teams.splice(i, 1);
+  App.draft.sentences.forEach(function (s) { if (s.providerTeamId === removed.teamId) s.providerTeamId = ''; });
+  render();
+}
+function addSent() {
+  var text = (document.getElementById('stext').value || '').trim();
+  var prov = document.getElementById('sprov').value;
+  if (!text) return toast('문장을 입력하세요');
+  if (!prov) return toast('제공팀을 선택하세요');
+  App.draft.sentences.push({ sentenceId: uid('s'), text: text, providerTeamId: prov });
+  render();
+}
+function delSent(i) { App.draft.sentences.splice(i, 1); render(); }
+
+function startGame() {
+  var d = App.draft;
+  d.name = d.name || ('게임 ' + new Date().toLocaleDateString());
+  var payload = { id: App.gameId, name: d.name, settings: d.settings, status: 'playing',
+                  teams: d.teams, sentences: d.sentences };
+  run('saveGame', payload).then(function (id) {
+    App.gameId = id;
+    App.meta = { name: d.name, settings: d.settings };
+    App.state = GameLogic.createGame(d.teams, d.sentences, d.settings);
+    App.state = GameLogic.startAuction(App.state);
+    if (App.state.status === 'finished') return go('result');
+    go('play');
+  }).catch(function (e) { toast('저장 실패: ' + e.message); });
+}
+</script>

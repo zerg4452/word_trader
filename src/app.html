@@ -1,0 +1,54 @@
+<script>
+// ---- 서버 호출 프로미스 래퍼 ----
+function run(name) {
+  var args = [].slice.call(arguments, 1);
+  return new Promise(function (resolve, reject) {
+    google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[name].apply(null, args);
+  });
+}
+
+// ---- 전역 앱 상태 ----
+var App = {
+  screen: 'home',
+  games: [],
+  gameId: null,
+  meta: null,                 // {name, settings}
+  state: null,                // GameLogic state (라이브)
+  draft: null                 // 셋업 작성 중 데이터
+};
+
+function uid(p) { return p + Math.random().toString(36).slice(2, 8); }
+
+function toast(msg) {
+  var t = document.createElement('div');
+  t.className = 'toast'; t.textContent = msg;
+  document.getElementById('toast').appendChild(t);
+  setTimeout(function () { t.remove(); }, 2600);
+}
+
+// ---- 라우터 ----
+function render() {
+  var el = document.getElementById('app');
+  if (App.screen === 'home')   return renderHome(el);
+  if (App.screen === 'setup')  return renderSetup(el);
+  if (App.screen === 'play')   return renderPlay(el);
+  if (App.screen === 'result') return renderResult(el);
+}
+
+function go(screen) { App.screen = screen; render(); }
+
+function bootstrap() {
+  document.getElementById('app').innerHTML = '<p class="center muted">불러오는 중…</p>';
+  run('listGames').then(function (games) {
+    App.games = games; go('home');
+  }).catch(function (e) {
+    document.getElementById('app').innerHTML = '<p class="center">서버 연결 실패: ' + e.message + '</p>';
+  });
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+</script>
