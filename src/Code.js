@@ -1,6 +1,7 @@
 /** Word Trader — GAS server: web app entry + Google Sheets persistence. */
 
 var DB_PROP_KEY = 'WT_DB_ID';
+var DB_SPREADSHEET_ID = ''; // Optional: paste the fixed Google Sheet ID here.
 var HEADERS = {
   Games:     ['id', 'name', 'startMoney', 'winTarget', 'status', 'createdAt'],
   Teams:     ['gameId', 'teamId', 'name', 'color', 'emoji', 'money', 'ownedCount'],
@@ -20,17 +21,28 @@ function include(name) {
 }
 
 function getDb_() {
-  var props = PropertiesService.getScriptProperties();
-  var id = props.getProperty(DB_PROP_KEY), ss = null;
-  if (id) { try { ss = SpreadsheetApp.openById(id); } catch (e) { id = null; } }
-  if (!ss) { ss = SpreadsheetApp.create('Word Trader DB'); props.setProperty(DB_PROP_KEY, ss.getId()); }
+  var ss = SpreadsheetApp.openById(getDbId_());
+  ensureDbSheets_(ss);
+  return ss;
+}
+
+function getDbId_() {
+  var fixedId = String(DB_SPREADSHEET_ID || '').trim();
+  if (fixedId) return fixedId;
+
+  var propId = String(PropertiesService.getScriptProperties().getProperty(DB_PROP_KEY) || '').trim();
+  if (propId) return propId;
+
+  throw new Error('fixed-db-id-not-configured');
+}
+
+function ensureDbSheets_(ss) {
   Object.keys(HEADERS).forEach(function (name) {
     var sh = ss.getSheetByName(name) || ss.insertSheet(name);
     if (sh.getLastRow() === 0) sh.appendRow(HEADERS[name]);
   });
   var def = ss.getSheetByName('Sheet1');
   if (def && def.getLastRow() === 0) ss.deleteSheet(def);
-  return ss;
 }
 
 function rows_(sh) {

@@ -28,3 +28,33 @@
 node --test          # 게임 로직 테스트
 ```
 GAS 배포: `src/` 파일을 Apps Script 에디터에 붙여넣거나 `clasp push` (HTML 파일명은 대소문자 정확히 — 특히 `gameLogic`).
+
+## 고정 Google Sheet 사용
+
+수업 전에 하나의 고정 스프레드시트를 준비하고, 배포된 앱은 항상 그 시트를 데이터베이스로 사용합니다.
+
+1. Google Sheet를 만들고 `Games`, `Teams`, `Sentences` 탭을 준비합니다.
+2. `src/Code.js`의 `DB_SPREADSHEET_ID`에 스프레드시트 ID를 넣거나, Apps Script의 Script Properties에 `WT_DB_ID` 값으로 스프레드시트 ID를 저장합니다.
+3. 기존 게임 구조 그대로 각 탭에 데이터를 입력합니다.
+
+`Games`
+```text
+id | name | startMoney | winTarget | status | createdAt
+g-class-1 | 3반 Word Trader | 1800 | 8 | setup | 2026-06-13T00:00:00.000Z
+```
+
+`Teams`
+```text
+gameId | teamId | name | color | emoji | money | ownedCount
+g-class-1 | t1 | Red | #f87171 | 🍎 | 1800 | 0
+g-class-1 | t2 | Blue | #3b82f6 | 💧 | 1800 | 0
+```
+
+`Sentences`
+```text
+gameId | sentenceId | text | providerTeamId | status | ownerTeamId | soldPrice
+g-class-1 | s1 | I goes to school. | t1 | pool | |
+g-class-1 | s2 | She likes apples. | t2 | pool | |
+```
+
+`gameId`는 세 탭에서 같은 값을 사용해야 하고, `Sentences.providerTeamId`는 `Teams.teamId` 중 하나여야 합니다.
